@@ -10,11 +10,15 @@ with warnings.catch_warnings():
     warnings.simplefilter("ignore", category=DeprecationWarning)
     from PIL import ImageQt
 
-from .helper import assert_image_equal, hopper
+from .helper import QT_PYPY_REASON, assert_image_equal, hopper, is_pypy
 
-pytestmark = pytest.mark.skipif(
-    not ImageQt.qt_is_installed, reason="Qt bindings are not installed"
-)
+pytestmark = [
+    # Seal: evaluated first, so PyPy legs report why Qt is absent there.
+    pytest.mark.skipif(is_pypy(), reason=QT_PYPY_REASON),
+    pytest.mark.skipif(
+        not ImageQt.qt_is_installed, reason="Qt bindings are not installed"
+    ),
+]
 
 ims: list[Image.Image] = []
 

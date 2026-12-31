@@ -7,7 +7,7 @@ import pytest
 
 from PIL import Image, ImageFilter
 
-from .helper import assert_image_equal
+from .helper import NUMPY_MISSING_REASON, assert_image_equal
 
 numpy: ModuleType | None
 try:
@@ -397,7 +397,7 @@ class TestColorLut3DFilter:
         assert tuple(lut.size) == (2, 2, 2)
         assert lut.table == list(range(4)) * 8
 
-    @pytest.mark.skipif(numpy is None, reason="NumPy not installed")
+    @pytest.mark.skipif(numpy is None, reason=NUMPY_MISSING_REASON)
     def test_numpy_sources(self) -> None:
         assert numpy is not None
         table = numpy.ones((5, 6, 7, 3), dtype=numpy.float16)
@@ -431,7 +431,7 @@ class TestColorLut3DFilter:
         table[0] = 33
         assert lut.table[0] == 33
 
-    @pytest.mark.skipif(numpy is None, reason="NumPy not installed")
+    @pytest.mark.skipif(numpy is None, reason=NUMPY_MISSING_REASON)
     def test_numpy_formats(self) -> None:
         assert numpy is not None
         g = Image.linear_gradient("L")

@@ -10,11 +10,13 @@ import pytest
 from PIL import GifImagePlugin, Image, ImageDraw, ImagePalette, ImageSequence, features
 
 from .helper import (
+    NETPBM_WIN32_REASON,
     assert_image_equal,
     assert_image_equal_tofile,
     assert_image_similar,
     hopper,
     is_pypy,
+    is_win32,
     netpbm_available,
 )
 
@@ -372,6 +374,8 @@ def test_palette_434(tmp_path: Path) -> None:
 
 
 @pytest.mark.skipif(not netpbm_available(), reason="Netpbm not available")
+# Seal: bottom-most, so evaluated first on Windows.
+@pytest.mark.skipif(is_win32(), reason=NETPBM_WIN32_REASON)
 def test_save_netpbm_bmp_mode(tmp_path: Path) -> None:
     with Image.open(TEST_GIF) as img:
         img = img.convert("RGB")
@@ -383,6 +387,8 @@ def test_save_netpbm_bmp_mode(tmp_path: Path) -> None:
 
 
 @pytest.mark.skipif(not netpbm_available(), reason="Netpbm not available")
+# Seal: bottom-most, so evaluated first on Windows.
+@pytest.mark.skipif(is_win32(), reason=NETPBM_WIN32_REASON)
 def test_save_netpbm_l_mode(tmp_path: Path) -> None:
     with Image.open(TEST_GIF) as img:
         img = img.convert("L")

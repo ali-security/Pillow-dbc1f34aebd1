@@ -116,7 +116,11 @@ class TestCoreMemory:
             with pytest.raises(ValueError):
                 Image.core.set_blocks_max(2**29)
 
-    @pytest.mark.skipif(is_pypy(), reason="Images not collected")
+    @pytest.mark.skipif(
+        is_pypy(),
+        reason="Images not collected on PyPy: its garbage collector frees images "
+        "later than CPython reference counting, so the block statistics differ",
+    )
     def test_set_blocks_max_stats(self) -> None:
         Image.core.reset_stats()
         Image.core.set_blocks_max(128)
@@ -131,7 +135,11 @@ class TestCoreMemory:
         assert stats["freed_blocks"] == 0
         assert stats["blocks_cached"] == 64
 
-    @pytest.mark.skipif(is_pypy(), reason="Images not collected")
+    @pytest.mark.skipif(
+        is_pypy(),
+        reason="Images not collected on PyPy: its garbage collector frees images "
+        "later than CPython reference counting, so the block statistics differ",
+    )
     def test_clear_cache_stats(self) -> None:
         Image.core.reset_stats()
         Image.core.clear_cache()

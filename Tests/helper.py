@@ -300,6 +300,42 @@ def netpbm_available() -> bool:
     return bool(shutil.which("ppmquant") and shutil.which("ppmtogif"))
 
 
+# Seal: skip reasons for optional test dependencies that cannot be provided on
+# a given platform, each stated where it applies.
+NETPBM_WIN32_REASON = (
+    "Netpbm cannot run on Windows: the Windows Netpbm port (GnuWin32) ships "
+    "ppmquant as a script, not an .exe, which _save_netpbm's subprocess call "
+    "cannot launch"
+)
+QT_PYPY_REASON = (
+    "Qt bindings cannot be installed on PyPy: PyQt6 and PySide6 publish only "
+    "CPython (abi3) wheels"
+)
+if sys.version_info >= (3, 13):
+    NUMPY_MISSING_REASON = (
+        "NumPy not installed: no NumPy release supported Python 3.13 at the "
+        "Pillow 10.3.0 release (3.13 support came in NumPy 2.1.0)"
+    )
+    CFFI_MISSING_REASON = (
+        "No CFFI: no cffi release supported Python 3.13 at the Pillow 10.3.0 "
+        "release (3.13 support came in cffi 1.17.0)"
+    )
+else:
+    NUMPY_MISSING_REASON = "NumPy not installed"
+    CFFI_MISSING_REASON = "No CFFI"
+
+
+def skip_in_macos_wheel_without_libimagequant() -> pytest.MarkDecorator:
+    # Seal: on macOS the suite runs against the cibuildwheel-built wheel, and
+    # pyproject.toml's cibuildwheel config-settings pass imagequant=disable (the
+    # PyPI release wheels bundle no libimagequant either).
+    return pytest.mark.skipif(
+        sys.platform == "darwin" and not features.check("libimagequant"),
+        reason="libimagequant not available: Pillow's macOS wheels are built with "
+        "imagequant=disable (pyproject.toml cibuildwheel config-settings)",
+    )
+
+
 def magick_command() -> list[str] | None:
     if sys.platform == "win32":
         magickhome = os.environ.get("MAGICK_HOME")

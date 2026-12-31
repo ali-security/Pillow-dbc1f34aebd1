@@ -1,12 +1,19 @@
 from __future__ import annotations
 
+import sys
 from pathlib import Path
 
 import pytest
 
 from PIL import Image, ImageQt
 
-from .helper import assert_image_equal_tofile, assert_image_similar, hopper
+from .helper import (
+    QT_PYPY_REASON,
+    assert_image_equal_tofile,
+    assert_image_similar,
+    hopper,
+    is_pypy,
+)
 
 if ImageQt.qt_is_installed:
     from PIL.ImageQt import QPixmap
@@ -44,6 +51,18 @@ def roundtrip(expected: Image.Image) -> None:
 
 
 @pytest.mark.skipif(not ImageQt.qt_is_installed, reason="Qt bindings are not installed")
+# Seal: bottom-most, so evaluated first on PyPy legs.
+@pytest.mark.skipif(is_pypy(), reason=QT_PYPY_REASON)
+# Seal: observed on the Windows CI runner with PyQt6 6.5.3 and 6.6.1; the test
+# passes there with PySide6, which test-windows.yml uses up to Python 3.12.
+@pytest.mark.skipif(
+    sys.platform == "win32"
+    and ImageQt.qt_is_installed
+    and ImageQt.qt_version == "6",
+    reason="PyQt6 on Windows crashes the interpreter (access violation) in "
+    "QPixmap.save(); PySide6 6.6, which passes this test on Windows, does not "
+    "support Python 3.13",
+)
 def test_sanity(tmp_path: Path) -> None:
     # Segfault test
     app = QApplication([])

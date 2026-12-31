@@ -877,7 +877,12 @@ class TestFileLibTiff(LibTiffTestCase):
         except OSError:
             captured = capfd.readouterr()
             if "WEBP compression support is not configured" in captured.err:
-                pytest.skip("WEBP compression support is not configured")
+                # Seal: the reason, for the wheels' bundled libtiff.
+                pytest.skip(
+                    "WEBP compression support is not configured: Pillow's wheels "
+                    "build libtiff before libwebp (wheels-dependencies.sh), so "
+                    "their libtiff has no WebP codec"
+                )
             if (
                 "Compression scheme 50001 strip decoding is not implemented"
                 in captured.err

@@ -8,7 +8,7 @@ import pytest
 
 from PIL import features
 
-from .helper import skip_unless_feature
+from .helper import skip_in_macos_wheel_without_libimagequant, skip_unless_feature
 
 try:
     from PIL import _webp
@@ -69,6 +69,7 @@ def test_libjpeg_turbo_version() -> None:
 
 
 @skip_unless_feature("libimagequant")
+@skip_in_macos_wheel_without_libimagequant()
 def test_libimagequant_version() -> None:
     assert re.search(r"\d+\.\d+\.\d+$", features.version("libimagequant"))
 

@@ -5,7 +5,13 @@ from packaging.version import parse as parse_version
 
 from PIL import Image, features
 
-from .helper import assert_image_similar, hopper, is_ppc64le, skip_unless_feature
+from .helper import (
+    assert_image_similar,
+    hopper,
+    is_ppc64le,
+    skip_in_macos_wheel_without_libimagequant,
+    skip_unless_feature,
+)
 
 
 def test_sanity() -> None:
@@ -21,6 +27,7 @@ def test_sanity() -> None:
 
 
 @skip_unless_feature("libimagequant")
+@skip_in_macos_wheel_without_libimagequant()
 def test_libimagequant_quantize() -> None:
     image = hopper()
     if is_ppc64le():

@@ -6,11 +6,15 @@ import pytest
 
 from PIL import ImageQt
 
-from .helper import assert_image_similar, hopper
+from .helper import QT_PYPY_REASON, assert_image_similar, hopper, is_pypy
 
-pytestmark = pytest.mark.skipif(
-    not ImageQt.qt_is_installed, reason="Qt bindings are not installed"
-)
+pytestmark = [
+    # Seal: evaluated first, so PyPy legs report why Qt is absent there.
+    pytest.mark.skipif(is_pypy(), reason=QT_PYPY_REASON),
+    pytest.mark.skipif(
+        not ImageQt.qt_is_installed, reason="Qt bindings are not installed"
+    ),
+]
 
 if ImageQt.qt_is_installed:
     from PIL.ImageQt import qRgba

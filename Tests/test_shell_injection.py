@@ -8,7 +8,13 @@ import pytest
 
 from PIL import GifImagePlugin, Image, JpegImagePlugin
 
-from .helper import cjpeg_available, djpeg_available, is_win32, netpbm_available
+from .helper import (
+    NETPBM_WIN32_REASON,
+    cjpeg_available,
+    djpeg_available,
+    is_win32,
+    netpbm_available,
+)
 
 TEST_JPG = "Tests/images/hopper.jpg"
 TEST_GIF = "Tests/images/hopper.gif"
@@ -46,12 +52,18 @@ class TestShellInjection:
             self.assert_save_filename_check(tmp_path, im, JpegImagePlugin._save_cjpeg)
 
     @pytest.mark.skipif(not netpbm_available(), reason="Netpbm not available")
+    # Seal: bottom-most, so evaluated first on Windows, where the class is
+    # skipped too (its filenames use characters Windows forbids: " and |).
+    @pytest.mark.skipif(is_win32(), reason=NETPBM_WIN32_REASON)
     def test_save_netpbm_filename_bmp_mode(self, tmp_path: Path) -> None:
         with Image.open(TEST_GIF) as im:
             im = im.convert("RGB")
             self.assert_save_filename_check(tmp_path, im, GifImagePlugin._save_netpbm)
 
     @pytest.mark.skipif(not netpbm_available(), reason="Netpbm not available")
+    # Seal: bottom-most, so evaluated first on Windows, where the class is
+    # skipped too (its filenames use characters Windows forbids: " and |).
+    @pytest.mark.skipif(is_win32(), reason=NETPBM_WIN32_REASON)
     def test_save_netpbm_filename_l_mode(self, tmp_path: Path) -> None:
         with Image.open(TEST_GIF) as im:
             im = im.convert("L")

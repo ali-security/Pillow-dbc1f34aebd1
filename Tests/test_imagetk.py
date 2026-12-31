@@ -1,10 +1,12 @@
 from __future__ import annotations
 
+import sys
+
 import pytest
 
 from PIL import Image
 
-from .helper import assert_image_equal, hopper
+from .helper import assert_image_equal, hopper, is_pypy
 
 try:
     import tkinter as tk
@@ -20,7 +22,20 @@ except (OSError, ImportError):
 TK_MODES = ("1", "L", "P", "RGB", "RGBA")
 
 
-pytestmark = pytest.mark.skipif(not HAS_TK, reason="Tk not installed")
+pytestmark = [
+    # Seal: evaluated first. PyPy 7.3.15's macOS _tkinter (tklib_cffi, x86_64
+    # and arm64) was compiled against Tk 8.5 headers but links Homebrew's
+    # Tcl/Tk 8.6 at /opt/homebrew[_x86_64]/opt/tcl-tk/lib, so it either fails to
+    # load or Tk refuses to start ("tk.h version (8.5) doesn't match libtk.a
+    # version (8.6)") whatever Tk the machine provides.
+    pytest.mark.skipif(
+        is_pypy() and sys.platform == "darwin",
+        reason="Tk cannot run under PyPy on macOS: PyPy 7.3.15's _tkinter is "
+        "built against Tk 8.5 headers but linked to Tcl/Tk 8.6 libraries "
+        "(tk.h 8.5 vs libtk 8.6 mismatch)",
+    ),
+    pytest.mark.skipif(not HAS_TK, reason="Tk not installed"),
+]
 
 
 def setup_module() -> None:

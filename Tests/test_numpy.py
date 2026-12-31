@@ -6,9 +6,15 @@ import pytest
 
 from PIL import Image
 
-from .helper import assert_deep_equal, assert_image, hopper, skip_unless_feature
+from .helper import (
+    NUMPY_MISSING_REASON,
+    assert_deep_equal,
+    assert_image,
+    hopper,
+    skip_unless_feature,
+)
 
-numpy = pytest.importorskip("numpy", reason="NumPy not installed")
+numpy = pytest.importorskip("numpy", reason=NUMPY_MISSING_REASON)
 
 TEST_IMAGE_SIZE = (10, 10)
 

@@ -7,9 +7,9 @@ from packaging.version import parse as parse_version
 
 from PIL import Image
 
-from .helper import hopper
+from .helper import NUMPY_MISSING_REASON, hopper
 
-numpy = pytest.importorskip("numpy", reason="NumPy not installed")
+numpy = pytest.importorskip("numpy", reason=NUMPY_MISSING_REASON)
 
 im = hopper().resize((128, 100))
 

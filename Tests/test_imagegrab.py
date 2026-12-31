@@ -11,6 +11,13 @@ from PIL import Image, ImageGrab
 
 from .helper import assert_image_equal_tofile, skip_unless_feature
 
+# Seal: winbuild/build_prepare.py builds no libxcb, so Windows Pillow has no xcb
+# (Tests/check_wheel.py expects none on win32).
+XCB_WIN32_REASON = (
+    "X11 (xcb) screen grabbing is not built on Windows: winbuild has no libxcb; "
+    "Windows grabs through GDI, covered by test_grab"
+)
+
 
 class TestImageGrab:
     @pytest.mark.skipif(
@@ -29,6 +36,8 @@ class TestImageGrab:
         assert im.size == (40, 60)
 
     @skip_unless_feature("xcb")
+    # Seal: bottom-most, so evaluated first on Windows.
+    @pytest.mark.skipif(sys.platform == "win32", reason=XCB_WIN32_REASON)
     def test_grab_x11(self) -> None:
         try:
             if sys.platform not in ("win32", "darwin"):
@@ -38,7 +47,12 @@ class TestImageGrab:
         except OSError as e:
             pytest.skip(str(e))
 
-    @pytest.mark.skipif(Image.core.HAVE_XCB, reason="tests missing XCB")
+    # Seal: reason reworded; upstream's "tests missing XCB" reads as if XCB
+    # were missing, but this test is for builds WITHOUT XCB support.
+    @pytest.mark.skipif(
+        Image.core.HAVE_XCB,
+        reason="Pillow is built with XCB here; this test covers builds without XCB",
+    )
     def test_grab_no_xcb(self) -> None:
         if sys.platform not in ("win32", "darwin") and not shutil.which(
             "gnome-screenshot"
@@ -52,6 +66,8 @@ class TestImageGrab:
         assert str(e.value).startswith("Pillow was built without XCB support")
 
     @skip_unless_feature("xcb")
+    # Seal: bottom-most, so evaluated first on Windows.
+    @pytest.mark.skipif(sys.platform == "win32", reason=XCB_WIN32_REASON)
     def test_grab_invalid_xdisplay(self) -> None:
         with pytest.raises(OSError) as e:
             ImageGrab.grab(xdisplay="error.test:0.0")

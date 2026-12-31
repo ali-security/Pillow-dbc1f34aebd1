@@ -10,13 +10,25 @@ import pytest
 
 from PIL import Image
 
-from .helper import assert_image_equal, hopper, is_win32
+from .helper import (
+    CFFI_MISSING_REASON,
+    NUMPY_MISSING_REASON,
+    assert_image_equal,
+    hopper,
+    is_win32,
+)
 
 # CFFI imports pycparser which doesn't support PYTHONOPTIMIZE=2
 # https://github.com/eliben/pycparser/pull/198#issuecomment-317001670
 cffi: ModuleType | None
+cffi_skip_reason = CFFI_MISSING_REASON
 if os.environ.get("PYTHONOPTIMIZE") == "2":
     cffi = None
+    # Seal: state why on this leg (CI runs one leg with PYTHONOPTIMIZE=2).
+    cffi_skip_reason = (
+        "CFFI disabled under PYTHONOPTIMIZE=2: pycparser, which CFFI imports, "
+        "does not support -OO (it needs docstrings)"
+    )
 else:
     try:
         import cffi
@@ -122,7 +134,7 @@ class TestImagePutPixel(AccessTest):
 
         assert_image_equal(im1, im2)
 
-    @pytest.mark.skipif(numpy is None, reason="NumPy not installed")
+    @pytest.mark.skipif(numpy is None, reason=NUMPY_MISSING_REASON)
     def test_numpy(self) -> None:
         im = hopper()
         pix = im.load()
@@ -253,18 +265,18 @@ class TestImageGetPixel(AccessTest):
 
 
 @pytest.mark.filterwarnings("ignore::DeprecationWarning")
-@pytest.mark.skipif(cffi is None, reason="No CFFI")
+@pytest.mark.skipif(cffi is None, reason=cffi_skip_reason)
 class TestCffiPutPixel(TestImagePutPixel):
     _need_cffi_access = True
 
 
 @pytest.mark.filterwarnings("ignore::DeprecationWarning")
-@pytest.mark.skipif(cffi is None, reason="No CFFI")
+@pytest.mark.skipif(cffi is None, reason=cffi_skip_reason)
 class TestCffiGetPixel(TestImageGetPixel):
     _need_cffi_access = True
 
 
-@pytest.mark.skipif(cffi is None, reason="No CFFI")
+@pytest.mark.skipif(cffi is None, reason=cffi_skip_reason)
 class TestCffi(AccessTest):
     _need_cffi_access = True
 
