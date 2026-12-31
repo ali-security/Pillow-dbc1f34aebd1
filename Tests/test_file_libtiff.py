@@ -343,6 +343,219 @@ class TestFileLibTiff(LibTiffTestCase):
             # Should not segfault
             im.save(outfile)
 
+    @pytest.mark.parametrize("tagtype", (TiffTags.SIGNED_RATIONAL, TiffTags.IFD))
+    def test_tag_type(
+        self, tagtype: int, monkeypatch: pytest.MonkeyPatch, tmp_path: Path
+    ) -> None:
+        monkeypatch.setattr(TiffImagePlugin, "WRITE_LIBTIFF", True)
+
+        ifd = TiffImagePlugin.ImageFileDirectory_v2()
+        ifd[37000] = 100
+        ifd.tagtype[37000] = tagtype
+
+        out = tmp_path / "temp.tif"
+        im = Image.new("L", (1, 1))
+        im.save(out, tiffinfo=ifd)
+
+        with Image.open(out) as reloaded:
+            assert isinstance(reloaded, TiffImagePlugin.TiffImageFile)
+            assert reloaded.tag_v2[37000] == 100
+
+    @pytest.mark.parametrize("tagtype", (TiffTags.BYTE, TiffTags.ASCII))
+    def test_non_bytes(
+        self, tagtype: int, monkeypatch: pytest.MonkeyPatch, tmp_path: Path
+    ) -> None:
+        monkeypatch.setattr(TiffImagePlugin, "WRITE_LIBTIFF", True)
+
+        ifd = TiffImagePlugin.ImageFileDirectory_v2()
+        ifd[37000] = 100
+        ifd.tagtype[37000] = tagtype
+
+        out = tmp_path / "temp.tif"
+        im = Image.new("L", (1, 1))
+        with pytest.raises(ValueError, match="Incorrect tag value type"):
+            im.save(out, tiffinfo=ifd)
+
+    @pytest.mark.parametrize(
+        "tag, value",
+        (
+            # DNGPrivateData is a BYTE array with a count to libtiff
+            (50740, 4096),
+            # ActiveArea is a LONG array of four values to libtiff
+            (50829, 64),
+            (50829, (0, 0)),
+        ),
+    )
+    def test_libtiff_field_definition(
+        self, tag: int, value: Any, monkeypatch: pytest.MonkeyPatch, tmp_path: Path
+    ) -> None:
+        monkeypatch.setattr(TiffImagePlugin, "WRITE_LIBTIFF", True)
+
+        ifd = TiffImagePlugin.ImageFileDirectory_v2()
+        ifd[tag] = value
+        ifd.tagtype[tag] = TiffTags.LONG
+
+        out = tmp_path / "temp.tif"
+        im = Image.new("L", (1, 1))
+        with pytest.raises(ValueError, match="libtiff field definition"):
+            im.save(out, tiffinfo=ifd)
+
+        # Values that match the libtiff definition are written
+        ifd = TiffImagePlugin.ImageFileDirectory_v2()
+        ifd[50740] = b"private"
+        ifd.tagtype[50740] = TiffTags.BYTE
+        ifd[50829] = (0, 0, 1, 1)
+        ifd.tagtype[50829] = TiffTags.LONG
+        im.save(out, tiffinfo=ifd)
+
+        with Image.open(out) as reloaded:
+            assert isinstance(reloaded, TiffImagePlugin.TiffImageFile)
+            assert reloaded.tag_v2[50740] == b"private"
+            assert reloaded.tag_v2[50829] == (0, 0, 1, 1)
+
+    @pytest.mark.parametrize(
+        "tag, tagtype, value",
+        (
+            # A SHORT array is read by libtiff as the LONG array ActiveArea
+            (50829, TiffTags.SHORT, (0, 0, 1, 1)),
+            # Bytes are read by libtiff as the LONG array ActiveArea
+            (50829, TiffTags.BYTE, b"\x00" * 16),
+            # InkNames is an ASCII value with a count to libtiff
+            (333, TiffTags.ASCII, "name"),
+        ),
+    )
+    def test_libtiff_field_definition_shape(
+        self,
+        tag: int,
+        tagtype: int,
+        value: Any,
+        monkeypatch: pytest.MonkeyPatch,
+        tmp_path: Path,
+    ) -> None:
+        monkeypatch.setattr(TiffImagePlugin, "WRITE_LIBTIFF", True)
+
+        ifd = TiffImagePlugin.ImageFileDirectory_v2()
+        ifd.tagtype[tag] = tagtype
+        ifd[tag] = value
+
+        out = tmp_path / "temp.tif"
+        im = Image.new("L", (1, 1))
+        with pytest.raises(ValueError, match="libtiff field definition"):
+            im.save(out, tiffinfo=ifd)
+
+    def test_custom_rational_array(
+        self, monkeypatch: pytest.MonkeyPatch, tmp_path: Path
+    ) -> None:
+        # A custom RATIONAL array is passed to libtiff with its count
+        monkeypatch.setattr(TiffImagePlugin, "WRITE_LIBTIFF", True)
+
+        ifd = TiffImagePlugin.ImageFileDirectory_v2()
+        ifd[37000] = (
+            TiffImagePlugin.IFDRational(1, 2),
+            TiffImagePlugin.IFDRational(5, 4),
+        )
+        ifd.tagtype[37000] = TiffTags.RATIONAL
+
+        out = tmp_path / "temp.tif"
+        im = Image.new("L", (1, 1))
+        im.save(out, tiffinfo=ifd)
+
+        with Image.open(out) as reloaded:
+            assert isinstance(reloaded, TiffImagePlugin.TiffImageFile)
+            assert tuple(float(v) for v in reloaded.tag_v2[37000]) == pytest.approx(
+                (0.5, 1.25)
+            )
+
+    def test_colormap_as_bytes(self, tmp_path: Path) -> None:
+        # libtiff reads three arrays of SHORT values for ColorMap
+        out = tmp_path / "temp.tif"
+        with pytest.raises(ValueError, match="libtiff field definition"):
+            Image.core.libtiff_encoder(
+                "L", "L", "raw", 0, str(out), [(320, b"\x00" * 1536)], {320: 1}
+            )
+
+    def test_documentname(self, tmp_path: Path) -> None:
+        # DocumentName is read by libtiff as a string, regardless of the tag type
+        ifd = TiffImagePlugin.ImageFileDirectory_v2()
+        ifd[269] = 1
+        ifd.tagtype[269] = TiffTags.LONG
+
+        im = Image.new("L", (1, 1))
+        with pytest.raises(
+            ValueError, match="Tag value does not match libtiff field definition"
+        ):
+            im.save(tmp_path / "temp2.tif", tiffinfo=ifd, compression="tiff_lzw")
+
+    def test_transferfunction_not_saved(
+        self, monkeypatch: pytest.MonkeyPatch, tmp_path: Path
+    ) -> None:
+        # TransferFunction is not supported by the libtiff encoder, so it is
+        # dropped rather than raising an error
+        monkeypatch.setattr(TiffImagePlugin, "WRITE_LIBTIFF", True)
+
+        out = tmp_path / "temp.tif"
+        im = Image.new("L", (1, 1))
+        im.save(out, tiffinfo={TiffImagePlugin.TRANSFERFUNCTION: tuple(range(256))})
+
+        with Image.open(out) as reloaded:
+            assert isinstance(reloaded, TiffImagePlugin.TiffImageFile)
+            assert TiffImagePlugin.TRANSFERFUNCTION not in reloaded.tag_v2
+
+    @pytest.mark.parametrize(
+        "tag, mode, value, invalid_value",
+        (
+            (320, "L", tuple((i % 256) * 256 for i in range(768)), (0, 0, 0)),
+            (530, "YCbCr", (1, 1), (1,)),
+            (532, "YCbCr", (0, 255, 128, 255, 128, 255), (0, 255)),
+        ),
+    )
+    def test_libtiff_core_field_definition(
+        self,
+        tag: int,
+        mode: str,
+        value: tuple[int, ...],
+        invalid_value: tuple[int, ...],
+        monkeypatch: pytest.MonkeyPatch,
+        tmp_path: Path,
+    ) -> None:
+        monkeypatch.setattr(TiffImagePlugin, "WRITE_LIBTIFF", True)
+
+        out = tmp_path / "temp.tif"
+        im = Image.new(mode, (1, 1))
+
+        ifd = TiffImagePlugin.ImageFileDirectory_v2()
+        ifd[tag] = invalid_value
+        # The ColorMap length is checked first
+        match = "Requiring 768 items" if tag == 320 else "libtiff field definition"
+        with pytest.raises(ValueError, match=match):
+            im.save(out, tiffinfo=ifd)
+
+        ifd = TiffImagePlugin.ImageFileDirectory_v2()
+        ifd[tag] = value
+
+        im.save(out, tiffinfo=ifd)
+
+        with Image.open(out) as reloaded:
+            assert isinstance(reloaded, TiffImagePlugin.TiffImageFile)
+            if tag == 532:
+                assert tuple(float(v) for v in reloaded.tag_v2[tag]) == pytest.approx(
+                    value
+                )
+            else:
+                assert tuple(reloaded.tag_v2[tag]) == value
+
+    def test_colormap_bits_per_sample(
+        self, monkeypatch: pytest.MonkeyPatch, tmp_path: Path
+    ) -> None:
+        # libtiff reads three arrays of 1 << BitsPerSample values for ColorMap,
+        # which would be beyond the end of 768 items for 16-bit images
+        monkeypatch.setattr(TiffImagePlugin, "WRITE_LIBTIFF", True)
+
+        out = tmp_path / "temp.tif"
+        im = Image.new("I;16", (1, 1))
+        with pytest.raises(ValueError, match="libtiff field definition"):
+            im.save(out, tiffinfo={TiffImagePlugin.COLORMAP: (0,) * 768})
+
     def test_xmlpacket_tag(self, tmp_path: Path) -> None:
         TiffImagePlugin.WRITE_LIBTIFF = True
 

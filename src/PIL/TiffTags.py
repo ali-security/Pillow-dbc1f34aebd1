@@ -536,8 +536,6 @@ LIBTIFF_CORE = {
     301,
     532,
     333,
-    # as above
-    269,  # this has been in our tests forever, and works
     65537,
 }
 
